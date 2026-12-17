@@ -4,7 +4,7 @@
 
 | Topic | Decision |
 |-------|----------|
-| Packaging | Separate repo + Docker image `cephci-ai-log-triage` |
+| Packaging | Separate repo + OCI image `cephci-ai-log-triage:poc` via **Podman or Docker** |
 | Facts | Deterministic parsers (CephCI / pytest / generic) |
 | Known patterns | YAML rules; Critical cannot be downgraded by LLM |
 | LLM | Optional Ollama (real inference, no mocks) |
@@ -19,11 +19,24 @@
 ## Invoke anywhere
 
 ```bash
+# Podman
+podman machine start   # macOS, if needed
+podman build -t localhost/cephci-ai-log-triage:poc .
+podman run --rm \
+  -v /path/to/run_dir:/data/input:ro \
+  -v /path/to/out:/data/output \
+  -v "$(pwd)/config:/app/config:ro" \
+  localhost/cephci-ai-log-triage:poc \
+  triage --input /data/input --output /data/output --framework cephci --no-llm
+
+# Docker
+docker build -t cephci-ai-log-triage:poc .
 docker run --rm \
   -v /path/to/run_dir:/data/input:ro \
   -v /path/to/out:/data/output \
+  -v "$(pwd)/config:/app/config:ro" \
   cephci-ai-log-triage:poc \
   triage --input /data/input --output /data/output --framework cephci --no-llm
 ```
 
-See [README.md](README.md) for full runbook.
+See [README.md](README.md) for full runbook (both runtimes).

@@ -1,6 +1,14 @@
+# Works with either:
+#   podman compose up -d ollama
+#   docker compose up -d ollama
+#
+# Then:
+#   podman compose run --rm triage-app triage --input /data/input/my_run ...
+#   docker compose run --rm triage-app triage --input /data/input/my_run ...
+
 services:
   ollama:
-    image: ollama/ollama:latest
+    image: docker.io/ollama/ollama:latest
     ports:
       - "11434:11434"
     volumes:
