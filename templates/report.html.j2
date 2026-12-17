@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>AI Log Triage Report</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --text: #e7ecf3;
+      --muted: #9aa7b8;
+      --crit: #ff6b6b;
+      --high: #ffa94d;
+      --ok: #69db7c;
+      --accent: #4dabf7;
+      --border: #2c3a4f;
+    }
+    body {
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      background: linear-gradient(160deg, #0f1419 0%, #162033 50%, #1a1520 100%);
+      color: var(--text);
+      margin: 0;
+      padding: 2rem;
+      line-height: 1.45;
+    }
+    h1, h2, h3 { font-weight: 600; }
+    h1 { font-size: 1.75rem; margin-bottom: 0.25rem; }
+    .sub { color: var(--muted); margin-bottom: 1.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .stat .n { font-size: 1.8rem; font-weight: 700; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .tag {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-right: 0.35rem;
+      background: #243247;
+    }
+    .tag.critical { background: #5c1a1a; color: var(--crit); }
+    .tag.high { background: #5c3b12; color: var(--high); }
+    .tag.rules { background: #143d2a; color: var(--ok); }
+    .tag.llm { background: #12324d; color: var(--accent); }
+    pre, code {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    pre {
+      background: #0c1018;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      overflow-x: auto;
+    }
+    ul { padding-left: 1.2rem; }
+    .muted { color: var(--muted); }
+    .section-title { margin-top: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+  </style>
+</head>
+<body>
+  <h1>Test Log Triage Report</h1>
+  <p class="sub">
+    Generated {{ report.generated_at }} · Input <code>{{ report.input_dir }}</code>
+    · LLM mode: <strong>{{ report.meta.llm_mode }}</strong>
+  </p>
+
+  <div class="grid">
+    <div class="stat"><div class="n">{{ report.summary.failure_count }}</div><div class="muted">Failures</div></div>
+    <div class="stat"><div class="n">{{ report.summary.critical_rule_hits }}</div><div class="muted">Critical rule hits</div></div>
+    <div class="stat"><div class="n">{{ report.diagnoses|length }}</div><div class="muted">Diagnoses</div></div>
+  </div>
+
+  <h2 class="section-title">How to read this report</h2>
+  <div class="card">
+    <ol>
+      {% for step in report.reading_order %}
+      <li>{{ step }}</li>
+      {% endfor %}
+    </ol>
+    <p class="muted">The model does not decide Pass/Fail. Critical YAML rules cannot be downgraded by the LLM.</p>
+  </div>
+
+  {% if report.summary.rule_counts %}
+  <h2 class="section-title">Rule hit counts</h2>
+  <div class="card">
+    <ul>
+      {% for rid, count in report.summary.rule_counts.items() %}
+      <li><code>{{ rid }}</code>: {{ count }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if report.correlations %}
+  <h2 class="section-title">Correlations</h2>
+  <div class="card">
+    <ul>
+      {% for key, cases in report.correlations.items() %}
+      <li><code>{{ key }}</code> → {{ cases | join(", ") }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <h2 class="section-title">Failures &amp; diagnoses</h2>
+  {% for diag in report.diagnoses %}
+  {% set fact = report.failures[loop.index0] if loop.index0 < report.failures|length else none %}
+  <div class="card">
+    <h3>{{ diag.test_case }}</h3>
+    <div>
+      <span class="tag">{{ diag.classification }}</span>
+      <span class="tag {{ diag.source }}">{{ diag.source }}</span>
+      <span class="tag">llm: {{ diag.llm_status }}</span>
+      {% if fact %}
+        {% for hit in fact.rule_hits %}
+        <span class="tag {{ hit.severity }}">{{ hit.id }}</span>
+        {% endfor %}
+      {% endif %}
+    </div>
+
+    {% if fact %}
+    <h4>Observed facts</h4>
+    <p><strong>Status:</strong> {{ fact.status }}</p>
+    <p><strong>Message:</strong> {{ fact.message }}</p>
+    <p class="muted">{{ fact.file }}{% if fact.line %}:{{ fact.line }}{% endif %}</p>
+    {% if fact.stack_trace %}
+    <pre>{{ fact.stack_trace }}</pre>
+    {% endif %}
+    {% endif %}
+
+    <h4>Diagnosis</h4>
+    <p>{{ diag.summary }}</p>
+
+    {% if diag.likely_causes %}
+    <h4>Likely causes</h4>
+    <ul>
+      {% for c in diag.likely_causes %}
+      <li><strong>{{ c.cause }}</strong> ({{ c.confidence }}) — {{ c.reason }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if diag.evidence %}
+    <h4>Evidence</h4>
+    <ul>
+      {% for e in diag.evidence %}
+      <li><code>{{ e.file }}:{{ e.line }}</code> — {{ e.excerpt }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if diag.recommended_checks %}
+    <h4>Recommended checks</h4>
+    <ol>
+      {% for c in diag.recommended_checks %}
+      <li>{{ c }}</li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+
+    {% if diag.limitations %}
+    <h4>Limitations</h4>
+    <ul>
+      {% for lim in diag.limitations %}
+      <li class="muted">{{ lim }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="card"><p>No failures detected in the input directory.</p></div>
+  {% endfor %}
+</body>
+</html>

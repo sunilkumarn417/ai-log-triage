@@ -1,0 +1,50 @@
+rules:
+  - id: timeout
+    severity: high
+    classification: timeout
+    description: Explicit timeout failures
+    patterns:
+      - "(?i)TimeoutError"
+      - "(?i)timed? out"
+      - "(?i)Timeout waiting"
+      - "(?i)command timed out"
+
+  - id: connection
+    severity: high
+    classification: network
+    description: Connectivity / DNS failures
+    patterns:
+      - "(?i)Connection refused"
+      - "(?i)Connection reset"
+      - "(?i)No route to host"
+      - "(?i)Name or service not known"
+      - "(?i)Network is unreachable"
+      - "(?i)Connection timed out"
+
+  - id: auth_config
+    severity: medium
+    classification: configuration
+    description: Auth / config / keyring issues
+    patterns:
+      - "(?i)access denied|Permission denied"
+      - "(?i)keyring"
+      - "(?i)EPERM"
+      - "(?i)ENOENT.*config|No such file or directory.*ceph\\.conf"
+
+  - id: test_assert
+    severity: medium
+    classification: test_code
+    description: Python test assertion failures
+    patterns:
+      - "AssertionError"
+      - "(?i)assert .+ failed"
+      - "pytest\\.assert"
+
+  - id: infra_cloud
+    severity: high
+    classification: infrastructure
+    description: Cloud / provisioning / SSH failures
+    patterns:
+      - "(?i)Unable to connect to|SSHException|Authentication failed"
+      - "(?i)No valid host was found|Quota exceeded|Flavor"
+      - "(?i)openstack|ibmc|Failed to create.*node"

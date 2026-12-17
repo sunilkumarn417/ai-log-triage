@@ -1,0 +1,23 @@
+framework: cephci
+context_before: 8
+context_after: 12
+max_evidence_chars: 3500
+max_failures_for_llm: 25
+rules_dir: rules
+ollama:
+  host_env: OLLAMA_HOST
+  default_host: http://127.0.0.1:11434
+  model_env: OLLAMA_MODEL
+  default_model: qwen2.5:0.5b
+  timeout_seconds: 180
+  temperature: 0.1
+classifications:
+  - product_critical
+  - product_defect
+  - infrastructure
+  - network
+  - configuration
+  - test_code
+  - timeout
+  - environment
+  - unknown

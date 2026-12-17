@@ -1,0 +1,60 @@
+# Deterministic Critical / high-value patterns for CephCI and Ceph logs.
+# Critical hits set classification; the LLM cannot override them to benign.
+
+rules:
+  - id: ceph_crash_module
+    severity: critical
+    classification: product_critical
+    description: Ceph crash module or RECENT_CRASH health signal
+    patterns:
+      - "(?i)RECENT_CRASH"
+      - "(?i)ceph crash (ls|ls-new|info|stat)"
+      - "(?i)crash exists in the cluster"
+      - "(?i)err_type[=:]\\s*post_test_triage"
+
+  - id: daemon_signal
+    severity: critical
+    classification: product_critical
+    description: Daemon assert or fatal signal
+    patterns:
+      - "SIGSEGV|SIGABRT|SIGBUS|SIGFPE|SIGILL"
+      - "(?i)segmentation fault|segfault at"
+      - "(?i)ceph_assert|FAILED ceph_assert|__ceph_assert_fail"
+      - "(?i)\\*\\*\\* Caught signal"
+      - "(?i)\\(core dumped\\)|Dumping core"
+
+  - id: coredump
+    severity: critical
+    classification: product_critical
+    description: systemd coredump path or core dump mention
+    patterns:
+      - "/var/lib/systemd/coredump"
+      - "(?i)coredump generated|core dumped"
+
+  - id: kernel_oom
+    severity: critical
+    classification: infrastructure
+    description: Kernel OOM killer
+    patterns:
+      - "(?i)Out of memory: Kill process"
+      - "(?i)oom-killer"
+      - "(?i)Killed process \\d+"
+
+  - id: kernel_oops
+    severity: critical
+    classification: product_critical
+    description: Kernel oops / call trace
+    patterns:
+      - "(?i)Oops:"
+      - "(?i)Call Trace:"
+      - "(?i)\\bBUG:"
+
+  - id: nfs_ganesha_fatal
+    severity: critical
+    classification: product_critical
+    description: NFS-Ganesha fatal / shutdown signals
+    patterns:
+      - "(?i)Fatal signal"
+      - "(?i)ganesha_exit"
+      - "(?i)Server is about to die"
+      - "(?i)NFS STARTUP.*FATAL|:MAIN :FATAL"

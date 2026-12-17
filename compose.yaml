@@ -1,0 +1,29 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  triage-app:
+    build: .
+    image: cephci-ai-log-triage:poc
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:0.5b}
+      TRIAGE_CONFIG: /app/config/triage.yaml
+    volumes:
+      - ./input:/data/input:ro
+      - ./output:/data/output
+      - ./config:/app/config:ro
+      - ./templates:/app/templates:ro
+    entrypoint: ["python", "-m", "app.main"]
+    profiles:
+      - tools
+
+volumes:
+  ollama_data:
