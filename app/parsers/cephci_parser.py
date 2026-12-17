@@ -11,9 +11,15 @@ from app.log_reader import find_named, load_json_if_present, pair_log_and_err, r
 from app.parsers.generic_parser import parse_generic_log
 from app.schemas import FailureFact
 
+# run.py logs: "Test <module 'pkg.mod' from '/path/file.py'> failed"
+# also: "Test tests.rados.foo passed"
 TEST_STATUS_RE = re.compile(
-    r"Test\s+(?P<mod>\S+)\s+(?P<status>passed|failed|Skipped)",
+    r"Test\s+(?P<mod>.+?)\s+(?P<status>passed|failed|Skipped)\s*$",
     re.IGNORECASE,
+)
+# Explicit functional failure lines inside a TC module
+TC_FAILED_RE = re.compile(
+    r"(?i)\bERROR\b.*\bfailed:\s*(?P<msg>.+)$"
 )
 STATUS_LINE_RE = re.compile(
     r"(?P<name>.+?)\s+(?P<status>Pass|Failed|Skipped)\b"
@@ -93,36 +99,60 @@ def parse_cephci_run_dir(
         primary = err_path or log_path
         if primary is None:
             continue
-        lines = primary.read_text(encoding="utf-8", errors="replace").splitlines()
+        # Prefer .log for CephCI (status + ERROR live there); fall back to .err
+        scan_paths = [p for p in (log_path, err_path) if p is not None]
         failed_here = False
-        for i, line in enumerate(lines):
-            m = TEST_STATUS_RE.search(line)
-            if m and m.group("status").lower() == "failed":
-                failed_here = True
-                msg = _error_message(lines, i)
-                tb = _traceback_near(lines, i)
-                key = f"{stem}:{i}:{msg[:60]}"
-                if key in seen:
-                    continue
-                seen.add(key)
-                facts.append(
-                    FailureFact(
-                        test_case=stem,
-                        status="Failed",
-                        message=msg,
-                        file=rel_path(primary, input_dir),
-                        line=i + 1,
-                        stack_trace=tb,
-                        context_before=lines[max(0, i - context_before) : i],
-                        context_after=lines[i + 1 : i + 1 + context_after],
-                        related_files=[
-                            rel_path(p, input_dir)
-                            for p in (log_path, err_path)
-                            if p is not None
-                        ],
+        for primary in scan_paths:
+            lines = primary.read_text(encoding="utf-8", errors="replace").splitlines()
+            for i, line in enumerate(lines):
+                m = TEST_STATUS_RE.search(line.strip())
+                if m and m.group("status").lower() == "failed":
+                    failed_here = True
+                    msg = _error_message(lines, i)
+                    tb = _traceback_near(lines, i)
+                    key = f"{stem}:status:{i}:{msg[:60]}"
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    facts.append(
+                        FailureFact(
+                            test_case=stem,
+                            status="Failed",
+                            message=msg,
+                            file=rel_path(primary, input_dir),
+                            line=i + 1,
+                            stack_trace=tb,
+                            context_before=lines[max(0, i - context_before) : i],
+                            context_after=lines[i + 1 : i + 1 + context_after],
+                            related_files=[
+                                rel_path(p, input_dir) for p in scan_paths
+                            ],
+                        )
                     )
-                )
-        # If .err has content but no explicit "failed" line, treat ERROR/traceback
+                tf = TC_FAILED_RE.search(line)
+                if tf:
+                    failed_here = True
+                    msg = line.strip()[:500]
+                    key = f"{stem}:tcfail:{i}:{msg[:60]}"
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    facts.append(
+                        FailureFact(
+                            test_case=stem,
+                            status="Failed",
+                            message=msg,
+                            file=rel_path(primary, input_dir),
+                            line=i + 1,
+                            stack_trace=_traceback_near(lines, i),
+                            context_before=lines[max(0, i - context_before) : i],
+                            context_after=lines[i + 1 : i + 1 + context_after],
+                            related_files=[
+                                rel_path(p, input_dir) for p in scan_paths
+                            ],
+                        )
+                    )
+        # If .err has content but no explicit failure markers, treat ERROR/traceback
         if not failed_here and err_path is not None:
             for fact in parse_generic_log(
                 err_path, input_dir, context_before, context_after

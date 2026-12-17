@@ -17,7 +17,7 @@ def test_cephci_failed_line_and_crash_rule(tmp_path: Path):
                 "INFO Starting test",
                 "ERROR !!!ERROR: Crash exists in the cluster",
                 "ERROR SIGSEGV in osd.0",
-                "Test tests.rados.test_osd_ops failed",
+                "Test <module 'tests.rados.test_osd_ops' from '/tmp/test_osd_ops.py'> failed",
             ]
         )
         + "\n",

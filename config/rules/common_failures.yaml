@@ -46,5 +46,5 @@ rules:
     description: Cloud / provisioning / SSH failures
     patterns:
       - "(?i)Unable to connect to|SSHException|Authentication failed"
-      - "(?i)No valid host was found|Quota exceeded|Flavor"
-      - "(?i)openstack|ibmc|Failed to create.*node"
+      - "(?i)No valid host was found|Quota exceeded"
+      - "(?i)\\bopenstack\\b|\\bibmc\\b|Failed to create.*node"
